@@ -4,7 +4,7 @@ Serveur MCP qui permet à Claude de lire les données d'un compte EcoleDirecte (
 
 ## Un modèle à copier, pas un service
 
-Ce projet n'est pas un service auquel tu te connectes : c'est un programme que **chaque famille installe et fait tourner chez elle**, avec ses propres identifiants EcoleDirecte. Aucun serveur central, aucune base de données, personne d'autre que toi ne voit jamais ton identifiant ou ton mot de passe : ils restent dans un fichier `.env` sur ta machine.
+Ce projet n'est pas un service auquel tu te connectes : c'est un programme que **chaque famille installe et fait tourner chez elle**, avec ses propres identifiants EcoleDirecte. Aucun serveur central, aucune base de données, personne d'autre que toi ne voit jamais ton identifiant ou ton mot de passe : ils restent dans un fichier `.env.local` sur ta machine.
 
 Concrètement, ça veut dire :
 - Pas de compte à créer, pas d'inscription
@@ -56,7 +56,7 @@ EcoleDirecte n'expose aucune API publique documentée. Ce serveur s'appuie sur l
 npx ecoledirecte-mcp-init
 ```
 
-Un assistant en ligne de commande demande l'identifiant et le mot de passe EcoleDirecte et écrit `~/.ecoledirecte-mcp/.env` (en dehors du dossier du projet, pour que ça reste stable même installé via `npx`).
+Un assistant en ligne de commande demande l'identifiant et le mot de passe EcoleDirecte et écrit `~/.ecoledirecte-mcp/.env.local` (en dehors du dossier du projet, pour que ça reste stable même installé via `npx`).
 
 ## Installation manuelle (développement)
 
@@ -66,7 +66,7 @@ npm run build
 node dist/cli/init.js
 ```
 
-`.env.example` documente les deux variables attendues (`ECOLEDIRECTE_USERNAME`, `ECOLEDIRECTE_PASSWORD`) si tu préfères écrire `~/.ecoledirecte-mcp/.env` à la main. Ce fichier ne doit jamais être commité dans le projet lui-même.
+`.env.example` documente les deux variables attendues (`ECOLEDIRECTE_USERNAME`, `ECOLEDIRECTE_PASSWORD`) si tu préfères écrire `~/.ecoledirecte-mcp/.env.local` à la main (un ancien `~/.ecoledirecte-mcp/.env` reste lu en repli). Ce fichier ne doit jamais être commité dans le projet lui-même.
 
 ### Premier login et double authentification
 
@@ -92,13 +92,14 @@ claude mcp add ecoledirecte -- npx -y ecoledirecte-mcp
 
 ### Plusieurs établissements (un compte par école)
 
-Un compte EcoleDirecte est lié à un établissement. Si tes enfants sont dans des écoles différentes, enregistre une instance du serveur par compte, en passant les identifiants en variables d'environnement (elles priment sur le `.env`) :
+Un compte EcoleDirecte est lié à un établissement. Si tes enfants sont dans des écoles différentes, crée un fichier d'identifiants par compte, puis enregistre une instance du serveur par compte en lui donnant seulement le nom du compte :
 
 ```bash
-claude mcp add ecoledirecte-ecole2 -s user \
-  -e ECOLEDIRECTE_USERNAME=identifiant2 -e ECOLEDIRECTE_PASSWORD=motdepasse2 \
-  -- npx -y ecoledirecte-mcp
+npx ecoledirecte-mcp-init ecole2   # écrit ~/.ecoledirecte-mcp/ecole2.env.local (droits 600)
+claude mcp add ecoledirecte-ecole2 -s user -e ECOLEDIRECTE_ACCOUNT=ecole2 -- npx -y ecoledirecte-mcp
 ```
+
+Le mot de passe n'apparaît ainsi jamais dans la config de Claude. Avec `ECOLEDIRECTE_ACCOUNT`, seul `<compte>.env.local` est lu : pas de repli sur les identifiants d'un autre établissement. `ECOLEDIRECTE_USERNAME` et `ECOLEDIRECTE_PASSWORD` passés en variables d'environnement priment toujours sur les fichiers, mais c'est déconseillé (ils finissent en clair dans la config).
 
 Chaque compte a son propre dossier de cache (`~/.ecoledirecte-mcp/cache/<identifiant>/`, modifiable avec `ECOLEDIRECTE_CACHE_DIR`), pour que le repli sur le cache ne mélange jamais les données de deux comptes.
 
@@ -117,7 +118,7 @@ Dans la config Claude Desktop (`~/Library/Application Support/Claude/claude_desk
 }
 ```
 
-Dans les deux cas, les identifiants sont lus depuis `~/.ecoledirecte-mcp/.env` (voir "Installation rapide"), pas besoin de les répéter dans la config.
+Dans les deux cas, les identifiants sont lus depuis `~/.ecoledirecte-mcp/.env.local` (voir "Installation rapide"), pas besoin de les répéter dans la config.
 
 ## Outils MCP exposés
 
