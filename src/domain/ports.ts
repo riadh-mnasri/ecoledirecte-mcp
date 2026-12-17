@@ -5,7 +5,8 @@ export interface EcoleDirecteClient {
   getGrades(studentId: number): Promise<Grade[]>;
   getHomework(studentId: number): Promise<HomeworkItem[]>;
   getAbsences(studentId: number): Promise<AbsenceItem[]>;
-  getMessages(): Promise<MessageItem[]>;
+  /** `since` (AAAA-MM-JJ) : ne récupère que les messages reçus depuis cette date. */
+  getMessages(since?: string): Promise<MessageItem[]>;
 }
 
 export interface ResultCache {
