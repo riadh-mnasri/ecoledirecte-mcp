@@ -106,6 +106,15 @@ export class EcoleDirecteHttpClient implements EcoleDirecteClient {
     });
 
     const raw = await res.json();
+    // Le code 250 (question de sécurité au premier login depuis un appareil inconnu) arrive avec un
+    // `data` sans `accounts` : il doit être reconnu avant la validation complète du format.
+    if (raw && typeof raw === "object" && (raw as { code?: unknown }).code === 250) {
+      const challenge = raw as { message?: unknown; token?: unknown };
+      throw new SecurityChallengeError(
+        typeof challenge.message === "string" && challenge.message ? challenge.message : "question de sécurité inconnue",
+        typeof challenge.token === "string" ? challenge.token : "",
+      );
+    }
     const parsed = LoginResponseSchema.safeParse(raw);
     if (!parsed.success) {
       throw new EcoleDirecteApiShapeError("login.awp", parsed.error);
