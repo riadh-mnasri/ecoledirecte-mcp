@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EcoleDirecteClient } from "../domain/ports.js";
+import { mapWithConcurrency } from "./concurrency.js";
 import {
   EcoleDirecteApiShapeError,
   SecurityChallengeError,
@@ -11,6 +12,7 @@ import {
 } from "../domain/types.js";
 
 const API_BASE = "https://api.ecoledirecte.com/v3";
+const DETAIL_CONCURRENCY = 4;
 const API_VERSION = "4.101.4";
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
@@ -307,7 +309,7 @@ export class EcoleDirecteHttpClient implements EcoleDirecteClient {
     }));
   }
 
-  async getMessages(): Promise<MessageItem[]> {
+  async getMessages(since?: string): Promise<MessageItem[]> {
     // Endpoint et paramètres confirmés par capture réseau :
     // - `verbe=get` est requis, sinon l'API renvoie code 225 "Paramètres spécifiés incorrects" sans champ `data`.
     // - `onlyRead=1` est requis pour obtenir la liste complète (contre-intuitif : `onlyRead=0` renvoie 0 résultat).
@@ -344,8 +346,11 @@ export class EcoleDirecteHttpClient implements EcoleDirecteClient {
       }),
     });
 
-    return Promise.all(
-      list.data.messages.received.map(async (item): Promise<MessageItem> => {
+    // Un appel détail par message : on se limite aux messages demandés et à quelques appels simultanés.
+    const received = since
+      ? list.data.messages.received.filter((item) => item.date >= since)
+      : list.data.messages.received;
+    return mapWithConcurrency(received, DETAIL_CONCURRENCY, async (item): Promise<MessageItem> => {
         const detail = await this.post(
           `/familles/${this.familyId}/messages/${item.id}.awp`,
           detailSchema,
@@ -359,7 +364,6 @@ export class EcoleDirecteHttpClient implements EcoleDirecteClient {
           read: item.read,
           content: detail.data.content ? decodeBase64Html(detail.data.content) : undefined,
         };
-      }),
-    );
+    });
   }
 }

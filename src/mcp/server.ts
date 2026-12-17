@@ -84,10 +84,23 @@ export function createServer(client: EcoleDirecteClient, cache: ResultCache): Mc
 
   server.registerTool(
     "consulter_messages",
-    { description: "Récupère les messages reçus dans la messagerie EcoleDirecte du compte." },
-    async () => {
+    {
+      description: "Récupère les messages reçus dans la messagerie EcoleDirecte du compte, avec leur contenu.",
+      inputSchema: {
+        jours: z
+          .number()
+          .int()
+          .min(1)
+          .max(365)
+          .optional()
+          .describe("Ne récupère que les messages des N derniers jours (30 par défaut)"),
+      },
+    },
+    async ({ jours }) => {
       try {
-        const result = await resilientFetch(cache, "messages", () => client.getMessages());
+        const nbJours = jours ?? 30;
+        const since = new Date(Date.now() - nbJours * 86_400_000).toISOString().slice(0, 10);
+        const result = await resilientFetch(cache, `messages-${nbJours}j`, () => client.getMessages(since));
         return toContent(result);
       } catch (error) {
         return toErrorContent(error);

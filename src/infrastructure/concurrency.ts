@@ -1,0 +1,20 @@
+/**
+ * Applique `fn` à chaque élément avec au plus `limit` appels en cours, en gardant l'ordre d'entrée.
+ * EcoleDirecte coupe les connexions quand on lui envoie une centaine de requêtes d'un coup.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
