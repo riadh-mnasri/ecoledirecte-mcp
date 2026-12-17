@@ -9,6 +9,7 @@ import {
   type MessageItem,
   type Student,
 } from "../domain/types.js";
+import { GradesResponseSchema, toGrades } from "./grades.js";
 
 const API_BASE = "https://api.ecoledirecte.com/v3";
 const API_VERSION = "4.101.4";
@@ -181,42 +182,8 @@ export class EcoleDirecteHttpClient implements EcoleDirecteClient {
   }
 
   async getGrades(studentId: number): Promise<Grade[]> {
-    const schema = z.object({
-      data: z.object({
-        periodes: z.array(
-          z.object({
-            periode: z.string(),
-            ensembleMatieres: z.object({
-              disciplines: z.array(
-                z.object({
-                  id: z.union([z.string(), z.number()]).transform(String),
-                  discipline: z.string(),
-                  moyenne: z.string(),
-                  moyenneClasse: z.string().optional(),
-                  moyenneMin: z.string().optional(),
-                  moyenneMax: z.string().optional(),
-                  coef: z.union([z.string(), z.number()]).transform(String).optional(),
-                }),
-              ),
-            }),
-          }),
-        ),
-      }),
-    });
-    const parsed = await this.post(`/eleves/${studentId}/notes.awp`, schema, "&verbe=get");
-    return parsed.data.periodes.flatMap((periode) =>
-      periode.ensembleMatieres.disciplines
-        .filter((d) => d.moyenne !== "")
-        .map((d) => ({
-          id: `${periode.periode}-${d.id}`,
-          subject: d.discipline,
-          value: d.moyenne,
-          scale: "20",
-          coefficient: d.coef,
-          date: periode.periode,
-          comment: d.moyenneClasse ? `Moyenne de classe : ${d.moyenneClasse}` : undefined,
-        })),
-    );
+    const parsed = await this.post(`/eleves/${studentId}/notes.awp`, GradesResponseSchema, "&verbe=get");
+    return toGrades(parsed);
   }
 
   async getHomework(studentId: number): Promise<HomeworkItem[]> {
